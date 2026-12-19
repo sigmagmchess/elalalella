@@ -339,6 +339,8 @@ textarea.rapor{
       </div>
       <div id="yukleHata" class="hata gizli"></div>
       <table class="bilgi gizli" id="tabloBilgi"></table>
+      <button class="btn kucuk gizli" id="btnOnizlemeIndir"
+        title="Çalışma boyutundaki kopyayı JPEG olarak, yanında dünya dosyası (.jgw) ve koordinat sistemi notu ile indirir. Tez şekli ve QGIS için yeterlidir.">🖼️ Ortomozaik önizlemesi indir (JPEG + .jgw)</button>
       <div class="ipucu">💡 GeoTIFF yüklerseniz <b>GSD (yer örnekleme aralığı)</b> ve <b>koordinat sistemi</b>
         (Pix4D'de genellikle UTM) otomatik okunur; alan hesapları m² cinsinden yapılır ve sonuçlar CBS'ye (QGIS) aktarılabilir.
         Dosyanız çok büyükse Pix4D'den LZW sıkıştırmalı GeoTIFF ya da JPG dışa aktarımı da kullanabilirsiniz.
@@ -3425,6 +3427,7 @@ function gorselKur(g){
   }
   tb.innerHTML = satirlar.map(s => '<tr><td>' + s[0] + '</td><td>' + s[1] + '</td></tr>').join('');
   goster(tb, true);
+  goster($('btnOnizlemeIndir'), true);
 
   durumYaz(1, '✓ yüklendi', true);
   durumYaz(2, 'etiket bekleniyor');
@@ -5535,6 +5538,40 @@ $('btnPngAktar').addEventListener('click', () => {
   if (D.poligonKnv && D.poligonlar && $('chkPoligonGoster').checked) ctx.drawImage(D.poligonKnv, 0, 0);
   if (D.isaretKnv && D.agaclar && $('chkIsaretGoster').checked) ctx.drawImage(D.isaretKnv, 0, 0);
   knv.toBlob(b => indir(dosyaKok() + '_siniflandirma.png', b), 'image/png');
+});
+
+/* Ortomozaik önizlemesi: çalışma boyutundaki kopya JPEG olarak, yanında dünya dosyası (.jgw) ve
+   koordinat sistemi notu (.txt). Tez şekli (Şekil 3.1) ve QGIS'te hızlı görünüm için; GB boyutlu
+   GeoTIFF'in paylaşılamadığı durumlarda kullanılır. Saydam (veri yok) pikseller beyaz basılır. */
+$('btnOnizlemeIndir').addEventListener('click', async () => {
+  if (!D.gorsel) return;
+  const g = D.gorsel;
+  const knv = document.createElement('canvas');
+  knv.width = g.outW; knv.height = g.outH;
+  const ctx = knv.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, g.outW, g.outH);
+  ctx.drawImage(D.tabanKnv, 0, 0);
+  const kok = dosyaKok() + '_onizleme';
+  const blob = await new Promise(coz => knv.toBlob(coz, 'image/jpeg', 0.92));
+  if (!blob) return;
+  await indir(kok + '.jpg', blob);
+  if (g.geo && !g.geo.cografi){
+    /* dünya dosyası: piksel boyu, dönme (0), piksel merkezinin koordinatı */
+    const px = g.geo.sx * g.olcek, py = g.geo.sy * g.olcek;
+    const jgw = [px, 0, 0, -py, g.geo.ox + px / 2, g.geo.oy - py / 2]
+      .map(v => (+v).toFixed(6)).join('\n') + '\n';
+    await indir(kok + '.jgw', jgw, 'text/plain');
+    const not = 'Çam-AI ortomozaik önizlemesi\n' +
+      'Kaynak: ' + g.dosyaAd + '\n' +
+      'Koordinat sistemi: ' + (g.geo.epsg ? 'EPSG:' + g.geo.epsg : 'tanımsız') + (g.geo.ad ? ' (' + g.geo.ad + ')' : '') + '\n' +
+      'Özgün GSD: ' + (g.geo.sx * 100).toFixed(3) + ' cm/px; önizleme GSD: ' + (px * 100).toFixed(3) + ' cm/px\n' +
+      'Özgün boyut: ' + g.w + ' x ' + g.h + ' px; önizleme: ' + g.outW + ' x ' + g.outH + ' px\n' +
+      'Sol üst köşe: E ' + g.geo.ox.toFixed(3) + ', N ' + g.geo.oy.toFixed(3) + '\n' +
+      'Kapsam: ' + (g.w * g.geo.sx).toFixed(1) + ' x ' + (g.h * g.geo.sy).toFixed(1) + ' m\n';
+    await indir(kok + '_koordinat.txt', not, 'text/plain');
+  }
+  $('durumBilgi').textContent = '🖼️ Önizleme indirildi: ' + kok + '.jpg' + (g.geo && !g.geo.cografi ? ' + .jgw + _koordinat.txt' : '');
 });
 
 /* --- taç poligonları GeoJSON --- */
