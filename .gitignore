@@ -24,3 +24,6 @@ cpp/cam_ai
 cpp/cam_ai.exe
 cpp/*.bin
 cpp/*.log
+
+# Eklenti önbelleği (cto-toolkit öğrenme kayıtları)
+.cto-toolkit/
