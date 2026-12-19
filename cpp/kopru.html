@@ -5546,15 +5546,16 @@ $('btnPngAktar').addEventListener('click', () => {
 $('btnOnizlemeIndir').addEventListener('click', async () => {
   if (!D.gorsel) return;
   const g = D.gorsel;
+  const kok = dosyaKok() + '_onizleme';
+  try{
   const knv = document.createElement('canvas');
   knv.width = g.outW; knv.height = g.outH;
   const ctx = knv.getContext('2d');
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, g.outW, g.outH);
   ctx.drawImage(D.tabanKnv, 0, 0);
-  const kok = dosyaKok() + '_onizleme';
   const blob = await new Promise(coz => knv.toBlob(coz, 'image/jpeg', 0.92));
-  if (!blob) return;
+  if (!blob) throw new Error('JPEG üretilemedi (tuval çok büyük olabilir)');
   await indir(kok + '.jpg', blob);
   if (g.geo && !g.geo.cografi){
     /* dünya dosyası: piksel boyu, dönme (0), piksel merkezinin koordinatı */
@@ -5572,6 +5573,10 @@ $('btnOnizlemeIndir').addEventListener('click', async () => {
     await indir(kok + '_koordinat.txt', not, 'text/plain');
   }
   $('durumBilgi').textContent = '🖼️ Önizleme indirildi: ' + kok + '.jpg' + (g.geo && !g.geo.cografi ? ' + .jgw + _koordinat.txt' : '');
+  }catch(e){
+    console.warn('önizleme indirilemedi', e);
+    $('durumBilgi').textContent = '⚠️ Önizleme indirilemedi: ' + (e && e.message ? e.message : e);
+  }
 });
 
 /* --- taç poligonları GeoJSON --- */
